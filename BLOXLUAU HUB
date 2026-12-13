@@ -1166,6 +1166,12 @@ local obj_200 = Instance.new("UIGradient")
 obj_200.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 0, 0)), ColorSequenceKeypoint.new(0.30809858441352844, Color3.fromRGB(4, 0, 0)), ColorSequenceKeypoint.new(1, Color3.fromRGB(99, 0, 0))})
 obj_200.Rotation = 95
 obj_200.Parent = obj_199
+local obj_201 = Instance.new("LocalScript")
+obj_201.Name = "BarraStatus"
+obj_201.Parent = obj_4
+local obj_202 = Instance.new("LocalScript")
+obj_202.Name = "Bolinha Flutuante"
+obj_202.Parent = obj_4
 obj_1.Parent = game:GetService("CoreGui")
 task.spawn(function()
 	local script = obj_2
@@ -3614,4 +3620,585 @@ for buttonName, pageKey in pairs(pageButtons) do
 end
 
 showPage("1")
+end)
+task.spawn(function()
+	local script = obj_201
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Stats = game:GetService("Stats")
+
+-- ===== CONFIGURAÇÕES =====
+local USAR_NOME_DE_EXIBICAO = false
+local COR_FUNDO = Color3.fromRGB(18, 18, 20)
+local COR_DESTAQUE = Color3.fromRGB(200, 20, 20)
+local COR_NUMERO = Color3.new(1, 1, 1)
+local COR_UNIDADE = Color3.fromRGB(150, 150, 160)
+local COR_ICONE = Color3.fromRGB(170, 170, 180)
+local DISTANCIA_TOPO = 12
+local INTERVALO = 0.5
+local TECLA_ESCONDER = Enum.KeyCode.F2
+-- =========================
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local antigo = playerGui:FindFirstChild("BarraStatus")
+if antigo then
+	antigo:Destroy()
+end
+
+local function novo(classe, props, pai)
+	local obj = Instance.new(classe)
+	for k, v in pairs(props) do
+		obj[k] = v
+	end
+	obj.Parent = pai
+	return obj
+end
+
+local gui = novo("ScreenGui", {
+	Name = "BarraStatus",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 20,
+}, playerGui)
+
+local conexoes = {}
+gui.Destroying:Connect(function()
+	for _, c in ipairs(conexoes) do
+		c:Disconnect()
+	end
+end)
+
+-- ===== BARRA =====
+local ESCONDIDA_OFFSET_Y = -70
+local offsetVisivel = Vector2.new(0, DISTANCIA_TOPO) -- lembrado depois de arrastar
+
+local function posDe(offset)
+	return UDim2.new(0.5, offset.X, 0, offset.Y)
+end
+
+local barra = novo("Frame", {
+	Name = "Barra",
+	Active = true,
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = posDe(Vector2.new(0, ESCONDIDA_OFFSET_Y)),
+	Size = UDim2.fromOffset(0, 34),
+	AutomaticSize = Enum.AutomaticSize.X,
+	BackgroundColor3 = COR_FUNDO,
+	BackgroundTransparency = 0.08,
+	BorderSizePixel = 0,
+}, gui)
+novo("UICorner", {CornerRadius = UDim.new(1, 0)}, barra)
+novo("UIStroke", {Color = COR_DESTAQUE, Thickness = 1, Transparency = 0.45}, barra)
+novo("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 14)}, barra)
+novo("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Padding = UDim.new(0, 10),
+}, barra)
+
+local function grupo(ordem)
+	local g = novo("Frame", {
+		LayoutOrder = ordem,
+		Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+	}, barra)
+	novo("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 5),
+	}, g)
+	return g
+end
+
+local function divisor(ordem)
+	novo("Frame", {
+		LayoutOrder = ordem,
+		Size = UDim2.fromOffset(1, 16),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.85,
+		BorderSizePixel = 0,
+	}, barra)
+end
+
+local function texto(pai)
+	return novo("TextLabel", {
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(0, 18),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 13,
+		TextColor3 = COR_UNIDADE,
+		RichText = true,
+		Text = "",
+	}, pai)
+end
+
+local function caixaIcone(pai)
+	return novo("Frame", {
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(16, 16),
+		BackgroundTransparency = 1,
+	}, pai)
+end
+
+-- ===== PERFIL =====
+local perfil = grupo(1)
+local avatar = novo("ImageLabel", {
+	LayoutOrder = 1,
+	Size = UDim2.fromOffset(24, 24),
+	BackgroundColor3 = Color3.fromRGB(40, 40, 44),
+	BorderSizePixel = 0,
+}, perfil)
+novo("UICorner", {CornerRadius = UDim.new(1, 0)}, avatar)
+
+novo("TextLabel", {
+	LayoutOrder = 2,
+	Size = UDim2.fromOffset(0, 18),
+	AutomaticSize = Enum.AutomaticSize.X,
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+	TextColor3 = Color3.new(1, 1, 1),
+	Text = USAR_NOME_DE_EXIBICAO and player.DisplayName or player.Name,
+}, perfil)
+
+task.spawn(function()
+	local ok, imagem = pcall(function()
+		return Players:GetUserThumbnailAsync(
+			player.UserId,
+			Enum.ThumbnailType.HeadShot,
+			Enum.ThumbnailSize.Size100x100
+		)
+	end)
+	if ok then
+		avatar.Image = imagem
+	end
+end)
+
+divisor(2)
+
+-- ===== PING =====
+local grupoPing = grupo(3)
+local icPing = caixaIcone(grupoPing)
+for i = 1, 4 do
+	local b = novo("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, (i - 1) * 4 + 1, 1, 0),
+		Size = UDim2.fromOffset(3, 3 + i * 3),
+		BackgroundColor3 = COR_ICONE,
+		BorderSizePixel = 0,
+	}, icPing)
+	novo("UICorner", {CornerRadius = UDim.new(0, 1)}, b)
+end
+local txtPing = texto(grupoPing)
+
+divisor(4)
+
+-- ===== FPS =====
+local grupoFps = grupo(5)
+local icFps = caixaIcone(grupoFps)
+local aro = novo("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(14, 14),
+	BackgroundTransparency = 1,
+}, icFps)
+novo("UICorner", {CornerRadius = UDim.new(1, 0)}, aro)
+novo("UIStroke", {Color = COR_ICONE, Thickness = 1.4}, aro)
+local suporte = novo("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(14, 14),
+	BackgroundTransparency = 1,
+	Rotation = 40,
+}, icFps)
+novo("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.new(0, 2, 0.4, 0),
+	BackgroundColor3 = COR_ICONE,
+	BorderSizePixel = 0,
+}, suporte)
+local txtFps = texto(grupoFps)
+
+divisor(6)
+
+-- ===== JOGADORES =====
+local grupoPlayers = grupo(7)
+local icPlayers = caixaIcone(grupoPlayers)
+local cabeca = novo("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 1),
+	Size = UDim2.fromOffset(6, 6),
+	BackgroundColor3 = COR_ICONE,
+	BorderSizePixel = 0,
+}, icPlayers)
+novo("UICorner", {CornerRadius = UDim.new(1, 0)}, cabeca)
+local corpo = novo("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -1),
+	Size = UDim2.fromOffset(12, 6),
+	BackgroundColor3 = COR_ICONE,
+	BorderSizePixel = 0,
+}, icPlayers)
+novo("UICorner", {CornerRadius = UDim.new(0, 4)}, corpo)
+local txtPlayers = texto(grupoPlayers)
+
+-- ===== VALORES =====
+local function formatar(valor, unidade)
+	return string.format('<font color="#%s"><b>%s</b></font> %s', COR_NUMERO:ToHex(), tostring(valor), unidade)
+end
+
+local function lerPing()
+	local ok, valor = pcall(function()
+		return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+	end)
+	if ok and typeof(valor) == "number" then
+		return math.round(valor)
+	end
+
+	local ok2, segundos = pcall(function()
+		return player:GetNetworkPing()
+	end)
+	if ok2 and typeof(segundos) == "number" then
+		return math.round(segundos * 1000)
+	end
+	return nil
+end
+
+local function atualizarPlayers(saindo)
+	local total = #Players:GetPlayers()
+	if saindo then
+		total -= 1
+	end
+	txtPlayers.Text = formatar(total, total == 1 and "player" or "players")
+end
+
+txtPing.Text = formatar("--", "ms")
+txtFps.Text = formatar("--", "fps")
+atualizarPlayers()
+
+table.insert(conexoes, Players.PlayerAdded:Connect(function()
+	atualizarPlayers()
+end))
+table.insert(conexoes, Players.PlayerRemoving:Connect(function(saindo)
+	atualizarPlayers(saindo)
+end))
+
+task.spawn(function()
+	while gui.Parent do
+		local ping = lerPing()
+		txtPing.Text = formatar(ping or "--", "ms")
+		task.wait(1)
+	end
+end)
+
+local frames, acumulado = 0, 0
+table.insert(conexoes, RunService.RenderStepped:Connect(function(dt)
+	frames += 1
+	acumulado += dt
+	if acumulado < INTERVALO then return end
+	txtFps.Text = formatar(math.round(frames / acumulado), "fps")
+	frames, acumulado = 0, 0
+end))
+
+-- ===== ANIMAÇÃO DE ABRIR E TECLA DE ESCONDER =====
+local aberta = true
+local infoAbrir = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local infoFechar = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+
+TweenService:Create(barra, infoAbrir, {Position = posDe(offsetVisivel)}):Play()
+
+table.insert(conexoes, UserInputService.InputBegan:Connect(function(input, processado)
+	if processado or input.KeyCode ~= TECLA_ESCONDER then return end
+	aberta = not aberta
+	local alvo = aberta and offsetVisivel or Vector2.new(offsetVisivel.X, ESCONDIDA_OFFSET_Y)
+	TweenService:Create(barra, aberta and infoAbrir or infoFechar, {Position = posDe(alvo)}):Play()
+end))
+
+-- ===== ARRASTAR =====
+local arrastando = false
+local inicioMouse, inicioOffset
+
+local function ehClique(input)
+	return input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+end
+
+barra.InputBegan:Connect(function(input)
+	if not ehClique(input) or not aberta then return end
+	arrastando = true
+	inicioMouse = input.Position
+	inicioOffset = Vector2.new(barra.Position.X.Offset, barra.Position.Y.Offset)
+end)
+
+table.insert(conexoes, UserInputService.InputChanged:Connect(function(input)
+	if not arrastando then return end
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement
+		and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+
+	local delta = input.Position - inicioMouse
+	local novoOffset = inicioOffset + Vector2.new(delta.X, delta.Y)
+
+	local tela = gui.AbsoluteSize
+	local tam = barra.AbsoluteSize
+	novoOffset = Vector2.new(
+		math.clamp(novoOffset.X, -(tela.X / 2 - tam.X / 2), tela.X / 2 - tam.X / 2),
+		math.clamp(novoOffset.Y, 0, math.max(tela.Y - tam.Y, 0))
+	)
+
+	barra.Position = posDe(novoOffset)
+end))
+
+table.insert(conexoes, UserInputService.InputEnded:Connect(function(input)
+	if not ehClique(input) or not arrastando then return end
+	arrastando = false
+	offsetVisivel = Vector2.new(barra.Position.X.Offset, barra.Position.Y.Offset)
+end))
+end)
+task.spawn(function()
+	local script = obj_202
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+
+-- ===== CONFIGURAÇÕES =====
+local TAMANHO = 54
+local ARREDONDAMENTO = UDim.new(0, 14)
+local COR_FUNDO = Color3.fromRGB(10, 10, 10)
+local COR_BORDA = Color3.fromRGB(62, 6, 6)
+local ESPESSURA_BORDA = 2
+local IMAGEM = "rbxassetid://80933759596338"                         -- cole aqui o ID, ex: "rbxassetid://109071235317074"
+local ESCALA_IMAGEM = 0.62
+local POSICAO_INICIAL = UDim2.fromOffset(40, 150)
+
+local NOME_JANELA = "Menu"
+
+local EFEITO_HOVER = true
+local ESCALA_HOVER = 1.08
+local ESCALA_CLIQUE = 0.9
+-- =========================
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local function novo(classe, props, pai)
+	local obj = Instance.new(classe)
+	for k, v in pairs(props) do
+		obj[k] = v
+	end
+	obj.Parent = pai
+	return obj
+end
+
+local function criarBolinha()
+	-- espera o Menu existir (até 5s de chance, caso ainda não tenha carregado)
+	local window
+	local inicio = tick()
+	repeat
+		window = playerGui:FindFirstChild(NOME_JANELA, true)
+		if not window then task.wait() end
+	until window or tick() - inicio > 5
+
+	if not window then
+		warn("Não achei '" .. NOME_JANELA .. "' depois de 5 segundos. Confira o nome em NOME_JANELA.")
+		return
+	end
+
+	local gui = window:FindFirstAncestorOfClass("ScreenGui")
+	if not gui then
+		warn("A janela '" .. NOME_JANELA .. "' não está dentro de um ScreenGui.")
+		return
+	end
+
+	local antiga = gui:FindFirstChild("Bolinha")
+	if antiga then
+		antiga:Destroy()
+	end
+
+	local bolinha = novo("ImageButton", {
+		Name = "Bolinha",
+		Active = true,
+		Size = UDim2.fromOffset(TAMANHO, TAMANHO),
+		Position = POSICAO_INICIAL,
+		BackgroundColor3 = COR_FUNDO,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Image = "",
+		ZIndex = 50,
+	}, gui)
+	novo("UICorner", {CornerRadius = ARREDONDAMENTO}, bolinha)
+	novo("UIStroke", {
+		Color = COR_BORDA,
+		Thickness = ESPESSURA_BORDA,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, bolinha)
+
+	novo("ImageLabel", {
+		Name = "Conteudo",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(ESCALA_IMAGEM, ESCALA_IMAGEM),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = IMAGEM,
+		ZIndex = 51,
+	}, bolinha)
+
+	local escalaBolinha = novo("UIScale", {Scale = 1}, bolinha)
+
+	-- ===== ABRIR / MINIMIZAR O MENU =====
+	if window.AnchorPoint ~= Vector2.new(0.5, 0.5) then
+		local ap = window.AnchorPoint
+		local size = window.AbsoluteSize
+		window.Position += UDim2.fromOffset(size.X * (0.5 - ap.X), size.Y * (0.5 - ap.Y))
+		window.AnchorPoint = Vector2.new(0.5, 0.5)
+	end
+
+	local posAberta = window.Position
+	local escalaJanela = window:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+	escalaJanela.Parent = window
+	escalaJanela.Scale = window.Visible and 1 or 0
+
+	local function posicaoNaBolinha()
+		local centro = bolinha.AbsolutePosition + bolinha.AbsoluteSize / 2
+		local inset = gui.IgnoreGuiInset and Vector2.zero or GuiService:GetGuiInset()
+		centro -= inset
+		return UDim2.fromOffset(centro.X, centro.Y)
+	end
+
+	local tweenScale, tweenPos
+
+	local function animar(abrir)
+		if tweenScale then tweenScale:Cancel() end
+		if tweenPos then tweenPos:Cancel() end
+
+		local info = abrir
+			and TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			or TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+
+		if abrir then
+			window.Position = posicaoNaBolinha()
+			escalaJanela.Scale = 0
+			window.Visible = true
+			tweenScale = TweenService:Create(escalaJanela, info, {Scale = 1})
+			tweenPos = TweenService:Create(window, info, {Position = posAberta})
+		else
+			local alvo = posicaoNaBolinha()
+			tweenScale = TweenService:Create(escalaJanela, info, {Scale = 0})
+			tweenPos = TweenService:Create(window, info, {Position = alvo})
+			tweenScale.Completed:Connect(function(status)
+				if status == Enum.PlaybackState.Completed then
+					window.Visible = false
+				end
+			end)
+		end
+
+		tweenScale:Play()
+		tweenPos:Play()
+	end
+
+	-- ===== ARRASTAR =====
+	local arrastando = false
+	local inicioMouse, inicioPos
+	local moveu = false
+
+	local function ehClique(input)
+		return input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+	end
+
+	bolinha.InputBegan:Connect(function(input)
+		if not ehClique(input) then return end
+		arrastando = true
+		moveu = false
+		inicioMouse = input.Position
+		inicioPos = bolinha.Position
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if not arrastando then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement
+			and input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+
+		local delta = input.Position - inicioMouse
+		if delta.Magnitude > 3 then
+			moveu = true
+		end
+
+		local tela = gui.AbsoluteSize
+		local x = math.clamp(inicioPos.X.Offset + delta.X, 0, math.max(tela.X - bolinha.AbsoluteSize.X, 0))
+		local y = math.clamp(inicioPos.Y.Offset + delta.Y, 0, math.max(tela.Y - bolinha.AbsoluteSize.Y, 0))
+		bolinha.Position = UDim2.fromOffset(x, y)
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if ehClique(input) then
+			arrastando = false
+		end
+	end)
+
+	bolinha.MouseButton1Click:Connect(function()
+		if moveu then return end
+		animar(not window.Visible)
+	end)
+
+	-- ===== ANIMAÇÃO DE HOVER E CLIQUE NA PRÓPRIA BOLINHA =====
+	if EFEITO_HOVER then
+		local hoverInfo = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local pressInfo = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local releaseInfo = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+		local tweenAtual
+		local hovering = false
+
+		local function ir(alvo, info)
+			if tweenAtual then tweenAtual:Cancel() end
+			tweenAtual = TweenService:Create(escalaBolinha, info, {Scale = alvo})
+			tweenAtual:Play()
+		end
+
+		bolinha.MouseEnter:Connect(function()
+			hovering = true
+			ir(ESCALA_HOVER, hoverInfo)
+		end)
+		bolinha.MouseLeave:Connect(function()
+			hovering = false
+			ir(1, hoverInfo)
+		end)
+		bolinha.MouseButton1Down:Connect(function()
+			ir(ESCALA_CLIQUE, pressInfo)
+		end)
+		bolinha.MouseButton1Up:Connect(function()
+			ir(hovering and ESCALA_HOVER or 1, releaseInfo)
+		end)
+	end
+end
+
+-- ===== CRIA AGORA E RECRIA SE A GUI FOR SUBSTITUÍDA =====
+criarBolinha()
+
+player.CharacterAdded:Connect(function()
+	task.wait(1) -- dá tempo da GUI recarregar, se tiver recarregado
+	local window = playerGui:FindFirstChild(NOME_JANELA, true)
+	if window then
+		local gui = window:FindFirstAncestorOfClass("ScreenGui")
+		if gui and not gui:FindFirstChild("Bolinha") then
+			criarBolinha()
+		end
+	end
+end)
 end)
